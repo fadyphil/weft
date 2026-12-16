@@ -3,9 +3,27 @@ import 'dart:io';
 
 import 'package:weft_core/weft_core.dart';
 
-class SyncClient({required final FugueDoc doc, required final String url}) {
+enum SyncStatus { disconnected, connecting, connected }
+
+class SyncClient({
+  required final FugueDoc doc,
+  required final String url,
+  final void Function()? onChanged,
+  final void Function(SyncStatus)? onStatusChanged,
+  final String docId = '',
+  final String deviceId = '',
+  final String roomCode = '',
+}) {
   WebSocket? _socket;
   int _cursor = 0;
+  final List<Op> _pending = [];
+  SyncStatus _status = SyncStatus.disconnected;
+
+  void _setStatus(SyncStatus status) {
+    if (_status == status) return;
+    _status = status;
+    onStatusChanged?.call(status);
+  }
 
   Future<void> connect() async {
     if (_socket != null) throw StateError('already connected');
@@ -15,12 +33,20 @@ class SyncClient({required final FugueDoc doc, required final String url}) {
     socket.listen(
       _onFrame,
       onDone: () {
-        if (identical(_socket, socket)) _socket = null;
+        if (identical(_socket, socket)) {
+          _socket = null;
+          _setStatus(SyncStatus.disconnected);
+        }
       },
       onError: (e) {
-        if (identical(_socket, socket)) _socket = null;
+        if (identical(_socket, socket)) {
+          _socket = null;
+          _setStatus(SyncStatus.disconnected);
+        }
       },
     );
+    _setStatus(SyncStatus.connected);
+    _flushPending();
   }
 
   void _onFrame(dynamic message) {
@@ -35,6 +61,7 @@ class SyncClient({required final FugueDoc doc, required final String url}) {
           doc.remoteDelete(op);
       }
       _cursor = (frame['seq'] as int) + 1;
+      onChanged?.call();
     } catch (e) {
       print(e);
     }
@@ -45,11 +72,19 @@ class SyncClient({required final FugueDoc doc, required final String url}) {
   Future<void> close() async {
     await _socket?.close();
     _socket = null;
+    _setStatus(SyncStatus.disconnected);
   }
 
   void send(Op op) {
-    if (_socket == null) throw StateError('not connected');
-    _socket!.add(jsonEncode({'type': 'op', ...op.toJson()}));
+    _pending.add(op);
+    _flushPending();
+  }
+
+  void _flushPending() {
+    while (_pending.isNotEmpty && _socket != null) {
+      final op = _pending.removeAt(0);
+      _socket!.add(jsonEncode({'type': 'op', ...op.toJson()}));
+    }
   }
 
   void insert(int index, String value) {
