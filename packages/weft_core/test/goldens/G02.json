@@ -1,0 +1,44 @@
+{
+  "id": "G02",
+  "description": "B after A: A=R(root), B=R(A)",
+  "ops": [
+    {
+      "v": 2,
+      "opId": "A:1",
+      "kind": "ins",
+      "id": { "r": "A", "c": 1 },
+      "parent": { "r": "root", "c": 0 },
+      "value": "A",
+      "side": "R"
+    },
+    {
+      "v": 2,
+      "opId": "A:2",
+      "kind": "ins",
+      "id": { "r": "A", "c": 2 },
+      "parent": { "r": "A", "c": 1 },
+      "value": "B",
+      "side": "R"
+    }
+  ],
+  "delivery": ["A:1", "A:2"],
+  "expected": "AB",
+  "expectedState": [
+    {
+      "id": { "r": "A", "c": 1 },
+      "parent": { "r": "root", "c": 0 },
+      "side": "R",
+      "value": "A",
+      "isDeleted": false
+    },
+    {
+      "id": { "r": "A", "c": 2 },
+      "parent": { "r": "A", "c": 1 },
+      "side": "R",
+      "value": "B",
+      "isDeleted": false
+    }
+  ],
+  "confirmedBy": "Fady",
+  "date": "25-11-2026"
+}

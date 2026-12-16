@@ -1,0 +1,66 @@
+{
+  "id": "G07",
+  "description": "doc 'AB' + del B + D typed after: D = L(B), renders AD",
+  "ops": [
+    {
+      "v": 2,
+      "opId": "A:1",
+      "kind": "ins",
+      "id": { "r": "A", "c": 1 },
+      "parent": { "r": "root", "c": 0 },
+      "side": "R",
+      "value": "A"
+    },
+    {
+      "v": 2,
+      "opId": "A:2",
+      "kind": "ins",
+      "id": { "r": "A", "c": 2 },
+      "parent": { "r": "A", "c": 1 },
+      "side": "R",
+      "value": "B"
+    },
+    {
+      "v": 2,
+      "opId": "A:3",
+      "kind": "del",
+      "target": { "r": "A", "c": 2 }
+    },
+    {
+      "v": 2,
+      "opId": "A:4",
+      "kind": "ins",
+      "id": { "r": "A", "c": 3 },
+      "parent": { "r": "A", "c": 2 },
+      "side": "L",
+      "value": "D"
+    }
+  ],
+  "delivery": ["A:1", "A:2", "A:3", "A:4"],
+  "expected": "AD",
+  "expectedState": [
+    {
+      "id": { "r": "A", "c": 1 },
+      "parent": { "r": "root", "c": 0 },
+      "side": "R",
+      "value": "A",
+      "isDeleted": false
+    },
+    {
+      "id": { "r": "A", "c": 2 },
+      "parent": { "r": "A", "c": 1 },
+      "side": "R",
+      "value": "B",
+      "isDeleted": true
+    },
+    {
+      "id": { "r": "A", "c": 3 },
+      "parent": { "r": "A", "c": 2 },
+      "side": "L",
+      "value": "D",
+      "isDeleted": false
+    }
+  ],
+  "confirmedBy": "Fady",
+  "date": "25-11-2026"
+}

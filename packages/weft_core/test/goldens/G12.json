@@ -1,0 +1,129 @@
+{
+  "id": "G12",
+  "description": "doc 'AB'; replicas C, D insert concurrently between A and B \u2014 both land as L(B), sorted by sender (C<D \u2192 'ACDB'). Tree: root -> [A], A.right -> [B], B.left -> [C, D].",
+  "ops": [
+    {
+      "v": 2,
+      "opId": "A:1",
+      "kind": "ins",
+      "id": {
+        "r": "A",
+        "c": 1
+      },
+      "parent": {
+        "r": "root",
+        "c": 0
+      },
+      "side": "R",
+      "value": "A"
+    },
+    {
+      "v": 2,
+      "opId": "A:2",
+      "kind": "ins",
+      "id": {
+        "r": "A",
+        "c": 2
+      },
+      "parent": {
+        "r": "A",
+        "c": 1
+      },
+      "side": "R",
+      "value": "B"
+    },
+    {
+      "v": 2,
+      "opId": "C:1",
+      "kind": "ins",
+      "id": {
+        "r": "C",
+        "c": 1
+      },
+      "parent": {
+        "r": "A",
+        "c": 2
+      },
+      "side": "L",
+      "value": "C"
+    },
+    {
+      "v": 2,
+      "opId": "D:1",
+      "kind": "ins",
+      "id": {
+        "r": "D",
+        "c": 1
+      },
+      "parent": {
+        "r": "A",
+        "c": 2
+      },
+      "side": "L",
+      "value": "D"
+    }
+  ],
+  "delivery": [
+    "A:1",
+    "A:2",
+    "C:1",
+    "D:1"
+  ],
+  "expected": "ACDB",
+  "expectedState": [
+    {
+      "id": {
+        "r": "A",
+        "c": 1
+      },
+      "parent": {
+        "r": "root",
+        "c": 0
+      },
+      "side": "R",
+      "value": "A",
+      "isDeleted": false
+    },
+    {
+      "id": {
+        "r": "A",
+        "c": 2
+      },
+      "parent": {
+        "r": "A",
+        "c": 1
+      },
+      "side": "R",
+      "value": "B",
+      "isDeleted": false
+    },
+    {
+      "id": {
+        "r": "C",
+        "c": 1
+      },
+      "parent": {
+        "r": "A",
+        "c": 2
+      },
+      "side": "L",
+      "value": "C",
+      "isDeleted": false
+    },
+    {
+      "id": {
+        "r": "D",
+        "c": 1
+      },
+      "parent": {
+        "r": "A",
+        "c": 2
+      },
+      "side": "L",
+      "value": "D",
+      "isDeleted": false
+    }
+  ],
+  "confirmedBy": "Fady",
+  "date": "25-11-2026"
+}

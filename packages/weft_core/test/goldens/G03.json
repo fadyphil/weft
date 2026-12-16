@@ -1,0 +1,44 @@
+{
+  "id": "G03",
+  "description": "two concurrent inserts after root, delivery-independent: siblings of root, ordered by sender ascending — r1 (C) first, then r2 (B) → \"CB\". Tree: root -> R(r1:1:C), R(r2:1:B). weft_core placement: concurrent same-origin inserts attach as siblings, not L of each other (diverges from fugue-simple, recorded in ADR-0017).",
+  "ops": [
+    {
+      "v": 2,
+      "opId": "r1:1",
+      "kind": "ins",
+      "id": { "r": "r1", "c": 1 },
+      "parent": { "r": "root", "c": 0 },
+      "side": "R",
+      "value": "C"
+    },
+    {
+      "v": 2,
+      "opId": "r2:1",
+      "kind": "ins",
+      "id": { "r": "r2", "c": 1 },
+      "parent": { "r": "root", "c": 0 },
+      "side": "R",
+      "value": "B"
+    }
+  ],
+  "delivery": ["r1:1", "r2:1"],
+  "expected": "CB",
+  "expectedState": [
+    {
+      "id": { "r": "r1", "c": 1 },
+      "parent": { "r": "root", "c": 0 },
+      "side": "R",
+      "value": "C",
+      "isDeleted": false
+    },
+    {
+      "id": { "r": "r2", "c": 1 },
+      "parent": { "r": "root", "c": 0 },
+      "side": "R",
+      "value": "B",
+      "isDeleted": false
+    }
+  ],
+  "confirmedBy": "Fady",
+  "date": "25-11-2026"
+}

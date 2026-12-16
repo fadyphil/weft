@@ -1,0 +1,60 @@
+{
+  "id": "G04",
+  "description": "D between B and C in \"BC\": root -> R(B) -> R(C), C.left=[D]. Why: applying ops A:1(B), A:2(C), A:3(D): A:2 gives C = R(B); A:3 has leftOrigin = B, B.rightChildren = [C] non-empty → rightOrigin = C → D = L(C). In-order render: B, D, C = \"BDC\".",
+  "ops": [
+    {
+      "v": 2,
+      "opId": "A:1",
+      "kind": "ins",
+      "id": { "r": "A", "c": 1 },
+      "parent": { "r": "root", "c": 0 },
+      "side": "R",
+      "value": "B"
+    },
+    {
+      "v": 2,
+      "opId": "A:2",
+      "kind": "ins",
+      "id": { "r": "A", "c": 2 },
+      "parent": { "r": "A", "c": 1 },
+      "side": "R",
+      "value": "C"
+    },
+    {
+      "v": 2,
+      "opId": "A:3",
+      "kind": "ins",
+      "id": { "r": "A", "c": 3 },
+      "parent": { "r": "A", "c": 2 },
+      "side": "L",
+      "value": "D"
+    }
+  ],
+  "delivery": ["A:1", "A:2", "A:3"],
+  "expected": "BDC",
+  "expectedState": [
+    {
+      "id": { "r": "A", "c": 1 },
+      "parent": { "r": "root", "c": 0 },
+      "side": "R",
+      "value": "B",
+      "isDeleted": false
+    },
+    {
+      "id": { "r": "A", "c": 2 },
+      "parent": { "r": "A", "c": 1 },
+      "side": "R",
+      "value": "C",
+      "isDeleted": false
+    },
+    {
+      "id": { "r": "A", "c": 3 },
+      "parent": { "r": "A", "c": 2 },
+      "side": "L",
+      "value": "D",
+      "isDeleted": false
+    }
+  ],
+  "confirmedBy": "Fady",
+  "date": "25-11-2026"
+}

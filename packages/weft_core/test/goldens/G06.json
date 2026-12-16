@@ -1,0 +1,66 @@
+{
+  "id": "G06",
+  "description": "delete a node that has a child: the child renders in place (ax)",
+  "ops": [
+    {
+      "v": 2,
+      "opId": "A:1",
+      "kind": "ins",
+      "id": { "r": "A", "c": 1 },
+      "parent": { "r": "root", "c": 0 },
+      "side": "R",
+      "value": "a"
+    },
+    {
+      "v": 2,
+      "opId": "A:2",
+      "kind": "ins",
+      "id": { "r": "A", "c": 2 },
+      "parent": { "r": "A", "c": 1 },
+      "side": "R",
+      "value": "b"
+    },
+    {
+      "v": 2,
+      "opId": "B:1",
+      "kind": "ins",
+      "id": { "r": "B", "c": 1 },
+      "parent": { "r": "A", "c": 2 },
+      "side": "L",
+      "value": "x"
+    },
+    {
+      "v": 2,
+      "opId": "A:3",
+      "kind": "del",
+      "target": { "r": "A", "c": 2 }
+    }
+  ],
+  "delivery": ["A:1", "A:2", "B:1", "A:3"],
+  "expected": "ax",
+  "expectedState": [
+    {
+      "id": { "r": "A", "c": 1 },
+      "parent": { "r": "root", "c": 0 },
+      "side": "R",
+      "value": "a",
+      "isDeleted": false
+    },
+    {
+      "id": { "r": "A", "c": 2 },
+      "parent": { "r": "A", "c": 1 },
+      "side": "R",
+      "value": "b",
+      "isDeleted": true
+    },
+    {
+      "id": { "r": "B", "c": 1 },
+      "parent": { "r": "A", "c": 2 },
+      "side": "L",
+      "value": "x",
+      "isDeleted": false
+    }
+  ],
+  "confirmedBy": "Fady",
+  "date": "25-11-2026"
+}
