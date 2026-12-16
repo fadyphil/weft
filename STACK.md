@@ -54,9 +54,12 @@ sentry_flutter
 shared_preferences
 uuid
 web_socket_channel
+weft_core
+weft_sync
 <!-- drift:end -->
 
 `integration_test` comes from the Flutter SDK and is excluded from the drift comparison.
+`weft_core` and `weft_sync` are local path packages in this monorepo.
 
 <!-- drift:begin app-dev -->
 auto_route_generator
