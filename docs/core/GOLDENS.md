@@ -57,17 +57,17 @@ misunderstanding between the engine and its test generator; a hand-computed answ
 
 | ID | Case | Invariant | Status |
 | --- | --- | --- | --- |
-| G01 | root insert | CR-01 | draft |
-| G02 | sequential insert after a node | CR-01 | draft |
-| G03 | concurrent inserts after root | CR-05 | draft |
-| G04 | child of one of two concurrent siblings | CR-05 | draft |
-| G05 | delete a middle node | CR-01 | draft |
-| G06 | delete a node with a child | CR-06 | draft |
-| G07 | insert after a tombstone | CR-06 | draft |
-| G08 | duplicate insert delivery | CR-03 | draft |
-| G09 | delete before insert | CR-04 | draft |
-| G10 | same replica counter gap | CR-01 | draft |
-| G11 | three concurrent runs at one origin | CR-05 | draft |
+| G01 | root insert | CR-01 | drafted, file present — Fady confirm |
+| G02 | sequential insert after a node | CR-01 | drafted, file present — Fady confirm |
+| G03 | concurrent inserts after root | CR-05 | drafted, file present — Fady verify |
+| G04 | D after B in "BC" (renders BDC) | CR-05 | drafted, file present — Fady verify |
+| G05 | delete a middle node | CR-01 | drafted, file present — Fady confirm |
+| G06 | delete a node with a child (approved scenario 1: `ax`) | CR-06 | drafted, file present — Fady confirm |
+| G07 | insert after a tombstone | CR-06 | drafted, file present — Fady confirm |
+| G08 | duplicate insert delivery | CR-03 | drafted, file present — Fady confirm |
+| G09 | delete before insert | CR-04 | drafted, file present — Fady confirm |
+| G10 | same replica counter gap | CR-01 | drafted, file present — Fady confirm |
+| G11 | three concurrent runs at one origin | CR-05 | drafted, file present — Fady confirm |
 | G12 | nested concurrent runs | CR-05 | draft |
 
 At least G01–G08 must be confirmed before M1 kernel code starts.
