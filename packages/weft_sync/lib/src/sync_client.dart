@@ -27,26 +27,32 @@ class SyncClient({
 
   Future<void> connect() async {
     if (_socket != null) throw StateError('already connected');
-    final socket = await WebSocket.connect(url);
-    _socket = socket;
-    socket.add(jsonEncode({'type': 'hello', 'cursor': _cursor}));
-    socket.listen(
-      _onFrame,
-      onDone: () {
-        if (identical(_socket, socket)) {
-          _socket = null;
-          _setStatus(SyncStatus.disconnected);
-        }
-      },
-      onError: (e) {
-        if (identical(_socket, socket)) {
-          _socket = null;
-          _setStatus(SyncStatus.disconnected);
-        }
-      },
-    );
-    _setStatus(SyncStatus.connected);
-    _flushPending();
+    _setStatus(SyncStatus.connecting);
+    try {
+      final socket = await WebSocket.connect(url);
+      _socket = socket;
+      socket.add(jsonEncode({'type': 'hello', 'cursor': _cursor}));
+      socket.listen(
+        _onFrame,
+        onDone: () {
+          if (identical(_socket, socket)) {
+            _socket = null;
+            _setStatus(SyncStatus.disconnected);
+          }
+        },
+        onError: (e) {
+          if (identical(_socket, socket)) {
+            _socket = null;
+            _setStatus(SyncStatus.disconnected);
+          }
+        },
+      );
+      _setStatus(SyncStatus.connected);
+      _flushPending();
+    } catch (_) {
+      _setStatus(SyncStatus.disconnected);
+      rethrow;
+    }
   }
 
   void _onFrame(dynamic message) {
@@ -62,8 +68,8 @@ class SyncClient({
       }
       _cursor = (frame['seq'] as int) + 1;
       onChanged?.call();
-    } catch (e) {
-      print(e);
+    } catch (_) {
+      // Drop malformed frame; cursor untouched, payload never logged.
     }
   }
 

@@ -3,6 +3,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:checks/checks.dart';
 import 'package:test/test.dart';
 import 'package:weft_core/weft_core.dart';
 
@@ -24,16 +25,8 @@ void main() {
 
     test(id, () {
       // A fixture without confirmedBy/date is a draft, not a golden.
-      expect(
-        (g['confirmedBy'] as String?)?.isNotEmpty ?? false,
-        isTrue,
-        reason: '$id is a draft — Fady must confirm it',
-      );
-      expect(
-        (g['date'] as String?)?.isNotEmpty ?? false,
-        isTrue,
-        reason: '$id is a draft — missing date',
-      );
+      check((g['confirmedBy'] as String?)?.isNotEmpty ?? false).equals(true);
+      check((g['date'] as String?)?.isNotEmpty ?? false).equals(true);
 
       final ops = <String, Object>{};
       for (final raw in g['ops'] as List) {
@@ -57,15 +50,12 @@ void main() {
         }
       }
 
-      expect(tree.render(), g['expected'], reason: '$id render');
+      check(tree.render()).equals(g['expected']);
 
       final expectedState = g['expectedState'] as List?;
       if (expectedState != null) {
-        expect(
-          tree.snapshot().map((s) => s.toJson()).toList(),
-          expectedState,
-          reason: '$id state',
-        );
+        check(tree.snapshot().map((s) => s.toJson()).toList())
+            .deepEquals(expectedState);
       }
     });
   }
