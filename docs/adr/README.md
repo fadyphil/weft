@@ -27,3 +27,4 @@ At each milestone's `just release-check`, that milestone's ADRs must be `accepte
 | 0015 | Sabotage suite replaces coverage-as-gate | M1 | planned |
 | 0016 | Model-agnostic agent config + capability floor | M0 | accepted |
 | 0017 | Two-counter model — NodeID vs opId | M1 | proposed |
+| 0018 | Dart relay and weft_sync prototypes (throwaway) | M0 | proposed |
