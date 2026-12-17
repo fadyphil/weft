@@ -6,13 +6,26 @@ import 'op.dart';
 
 import 'tree.dart';
 
+/// One replica's view of a collaborative document.
+///
+/// Local edits mint ops whose placement this replica decides; remote ops
+/// are merged by following each op's recorded placement, never by
+/// re-deciding it. [render] is the only source of visible text.
 class FugueDoc {
+  /// The underlying Fugue tree holding every inserted node.
   final Tree tree = Tree();
   int _opCounter = 0;
   int _elemCounter = 0;
   final Set<String> _ops = {};
+
+  /// The replica identifier stamped on locally minted [NodeID]s.
   final String replica;
 
+  /// Creates a document owned by [replica].
+  ///
+  /// Throws an [ArgumentError] if [replica] is empty, contains
+  /// non-printable or non-ASCII characters, or is the reserved
+  /// `root` sentinel.
   FugueDoc(this.replica) {
     if (replica == 'root') {
       throw ArgumentError.value(
@@ -25,6 +38,12 @@ class FugueDoc {
       throw ArgumentError.value(replica, 'replica', 'must be printable ASCII');
     }
   }
+
+  /// Mints and applies a local insert of one rune at visible [index].
+  ///
+  /// Decides the new node's placement from the local tree and returns
+  /// the op to broadcast. Throws an [ArgumentError] unless [value] is
+  /// exactly one rune, and a [RangeError] if [index] is out of bounds.
   InsertOp localInsert(int index, String value) {
     if (value.runes.length != 1) {
       throw ArgumentError.value(value, 'value', 'must be exactly one rune');
@@ -44,6 +63,11 @@ class FugueDoc {
     return op;
   }
 
+  /// Mints and applies a local delete of the visible rune at [index].
+  ///
+  /// Tombstones the node so later inserts can still reference it, and
+  /// returns the op to broadcast. Throws a [RangeError] if [index] is
+  /// out of bounds.
   DeleteOp localDelete(int index) {
     final opId = "$replica:$_opCounter";
     final op = tree.delete(index: index, opId: opId);
@@ -52,6 +76,12 @@ class FugueDoc {
     return op;
   }
 
+  /// Merges a remote [InsertOp] into the tree.
+  ///
+  /// Does nothing when [op] was already applied. Buffers the op until
+  /// its parent arrives when the parent is unknown. Throws an
+  /// [ArgumentError] when the node exists but its op was never seen,
+  /// which indicates an inconsistent op stream.
   void remoteInsert(InsertOp op) {
     if (op.id.replicaID == 'root') return;
     if (_ops.contains(op.opId)) return;
@@ -74,6 +104,10 @@ class FugueDoc {
     }
   }
 
+  /// Merges a remote [DeleteOp] into the tree.
+  ///
+  /// Does nothing when [op] was already applied. Buffers the delete
+  /// until its target node arrives when the target is unknown.
   void remoteDelete(DeleteOp op) {
     if (_ops.contains(op.opId)) return;
     tree.applyDelete(op);
@@ -85,6 +119,10 @@ class FugueDoc {
     }
   }
 
+  /// Renders the visible text in deterministic traversal order.
+  ///
+  /// Skips tombstoned nodes. Replicas that applied the same op set
+  /// render the same string regardless of delivery order.
   String render() {
     return tree.render();
   }
