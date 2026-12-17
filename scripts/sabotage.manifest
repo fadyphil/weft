@@ -14,6 +14,6 @@ no-causal-buffer|pending|TBD|TBD|CR-04|Apply ops with unknown dependencies immed
 non-idempotent-apply|pending|TBD|TBD|CR-03|Skip the opId seen-check so duplicate delivery double-applies.
 physical-tombstone-delete|pending|TBD|TBD|CR-06|Remove deleted nodes from the tree instead of marking them.
 index-instead-of-nodeid|pending|TBD|TBD|CR-01|Key nodes by array index rather than NodeID.
-ignore-left-origin|pending|TBD|TBD|CR-05|Drop leftOrigin and append concurrent inserts at the tail.
+ignore-placement|pending|TBD|TBD|CR-05|Ignore recorded parent/side and append concurrent inserts at the tail.
 drop-opid-dedup|pending|TBD|TBD|CR-03|Remove the duplicate-op guard on the merge path.
 swap-traversal-order|pending|TBD|TBD|CR-01|Reverse sibling traversal order during render.

@@ -1,6 +1,6 @@
 # WEFT — Product Requirements Document
 
-**Version 1.1 · APPROVED — READY TO BUILD**
+**Version 1.2 · APPROVED — READY TO BUILD**
 
 A collaborative plain-text editor where devices edit **offline** and always **converge** — powered by a hand-built **Tree-Fugue CRDT** in pure Dart, a Flutter client, and a deliberately dumb Go relay.
 
@@ -56,7 +56,7 @@ Single source of truth for the build. All decisions locked in grilling rounds Q1
 |---|---|
 | Project | **Weft** (working title "Loom" retired). Repo `weft`, MIT license, public from commit #1. |
 | Owner / decider | Fady Philip. Agent produces code; Fady owns correctness, invariants, and defendability. |
-| Doc version / status | 1.1 · **APPROVED — READY TO BUILD**. Issued 2026-11-13, amended 2026-11-13. |
+| Doc version / status | 1.2 · **APPROVED — READY TO BUILD**. Issued 2026-11-13, amended 2026-12-17. |
 | Process contract | `AGENTS.md` owns process/tooling. `STACK.md` owns dependencies. `docs/CODING-STANDARDS.md` owns code rules. `GLOSSARY.md` owns vocabulary. |
 | Supersedes | `project-foundation.md` v1.0 — partially. Keep its §4 theory, §5 Fugue, §8 ownership, §10 testing, §14 narrative. Deltas in [§19](#19--agent-operating-contract). |
 | Hard wall | **2027-01-10** — military-service application. Not elastic. 8 build weeks + 4 polish days. |
@@ -245,16 +245,16 @@ The heart of the PRD. These assertions are authored by Fady, not the agent.
 | CR-01 | Strong Eventual Consistency | Replicas receiving the same op set render identical strings, regardless of delivery order. | P-01, simulator, two-phone test. |
 | CR-02 | Commutativity | `merge(A,B).render() == merge(B,A).render()` for any concurrent op sets. | P-02. |
 | CR-03 | Idempotence | `merge(ops ++ ops) == merge(ops)`; duplicate delivery changes nothing. | P-03. |
-| CR-04 | Causal delivery | Ops with unknown `leftOrigin` or delete target are buffered, never dropped; applied when dependencies arrive. | P-04. |
+| CR-04 | Causal delivery | Ops with unknown recorded parent (insert) or delete target are buffered, never dropped; applied when dependencies arrive. | P-04. |
 | CR-05 | Maximal non-interleaving | Concurrent same-position inserts from two replicas remain contiguous blocks, ordered deterministically by NodeID. | P-05 + demo. |
 | CR-06 | Tombstone integrity | Deleted nodes remain referenceable as origins; delete is idempotent; no GC in v1. | P-06. |
 
 ### Fugue model (v1 choices)
 
 - **Tree-Fugue first.** List-Fugue is stretch. Every inserted code point is a node; deletions mark tombstones.
-- **NodeID:** `{ r: replicaUUID, c: monotonicCounter }`. Virtual root `{ r:"root", c:0 }` anchors the first insert.
-- **Left origin:** insert records the node it follows; concurrent same-origin inserts are tie-broken by NodeID order (replica UUID, then counter).
-- **Causal buffer:** hold ops whose dependencies are unknown; retry after each merge. Never apply out of causal order.
+- **NodeID:** `{ r: replicaUUID, c: elemCounter }`; `elemCounter` advances on insert only. `opId` uses a separate per-replica `opCounter` that advances per op (ADR-0017). Virtual root `{ r:"root", c:0 }` anchors the first insert.
+- **Placement:** the inserting replica decides `parent` + `side` from its local tree (derived from its left origin) and records them in the op. Receivers never recompute placement — they insert into the recorded parent's sibling list, sorted by NodeID. Concurrent same-origin inserts therefore render delivery-independently.
+- **Causal buffer:** hold ops whose recorded parent or delete target is unknown; retry after each merge. Never apply out of causal order.
 - **Rendering:** deterministic tree traversal skipping tombstones; traversal order is part of the spec, not an implementation detail.
 
 > **Checkpoint · 2026-12-09.** If the core is not passing randomized convergence property tests by end of week 4, fall back to RGA, document the interleaving anomaly it exhibits, and list Fugue as future work. Decide on test results, not feelings. The fallback still ships a correct, tested, offline-first sync engine.
@@ -351,23 +351,25 @@ classDiagram
   class FugueNode {
     +NodeID id
     +String value
-    +NodeID leftOrigin
+    +NodeID parent
+    +NodeSide side
     +bool isDeleted
   }
   class Op {
     +String opId
     +String kind
     +NodeID id
-    +NodeID leftOrigin
+    +NodeID parent
+    +NodeSide side
     +NodeID target
     +String value
   }
   class FugueDoc {
-    +applyLocalInsert(pos, ch) Op
-    +applyLocalDelete(pos) Op
-    +merge(ops) MergeResult
+    +localInsert(index, rune) InsertOp
+    +localDelete(index) DeleteOp
+    +remoteInsert(op)
+    +remoteDelete(op)
     +render() String
-    +snapshot() Snapshot
   }
   class OpStore {
     <<interface>>
@@ -387,17 +389,18 @@ classDiagram
   OpStore <|.. FileStore
 ```
 
-### Operation schema (JSON, v1)
+### Operation schema (JSON, v2)
 
 **Insert**
 
 ```json
 {
-  "v": 1,
+  "v": 2,
   "opId": "3f2a…:42",
   "kind": "ins",
   "id":    { "r": "3f2a…", "c": 42 },
-  "left":  { "r": "9b1c…", "c": 17 },
+  "parent": { "r": "9b1c…", "c": 17 },
+  "side": "R",
   "value": "a"
 }
 ```
@@ -406,15 +409,15 @@ classDiagram
 
 ```json
 {
-  "v": 1,
+  "v": 2,
   "opId": "3f2a…:43",
   "kind": "del",
   "target": { "r": "9b1c…", "c": 17 }
 }
 ```
 
-- `opId` is opaque to the relay and unique per operation. For inserts, `id` equals the op's NodeID; for deletes, `opId` uses the replica's next counter and `target` references the node.
-- `left` may be the virtual root `{"r":"root","c":0}`. `value` is exactly one Unicode code point.
+- `opId` is opaque to the relay and unique per operation, minted from the replica's `opCounter` (ADR-0017). For inserts, `id` equals the op's NodeID; for deletes, `target` references the node.
+- `parent` may be the virtual root `{"r":"root","c":0}`; `side` is `"L"` or `"R"`. Placement is decided by the inserting replica and recorded in the op — receivers never recompute it. `value` is exactly one Unicode code point.
 - Unknown schema version → typed protocol error; never guess.
 
 ### Local store layout (per document)
@@ -474,8 +477,8 @@ sequenceDiagram
   participant R as Go relay
   participant P as Peer core
   U->>UI: Type character
-  UI->>C: applyLocalInsert(pos, ch)
-  C->>C: Mint NodeID(replica,counter)<br/>resolve leftOrigin
+  UI->>C: localInsert(pos, ch)
+  C->>C: Mint NodeID(replica,counter)<br/>resolve placement (parent + side)
   C->>S: append(op) + fsync
   C-->>UI: Rendered text
   Note over C,R: When online
@@ -684,7 +687,7 @@ Eight deliberately wrong merge variants live in `scripts/sabotage.manifest`. Eac
 | non-idempotent-apply | CR-03 |
 | physical-tombstone-delete | CR-06 |
 | index-instead-of-nodeid | CR-01 |
-| ignore-left-origin | CR-05 |
+| ignore-placement | CR-05 |
 | drop-opid-dedup | CR-03 |
 | swap-traversal-order | CR-01 |
 
@@ -855,7 +858,7 @@ gantt
 | # | Dates | Milestone | Exit criteria |
 |---|---|---|---|
 | M0 | Nov 13–20 | Walking skeleton | Public repo + CI green; relay live on Render/Neon with public URL; two phones exchange **stub** ops; property harness runs against stub; Android build meets AGP ≥8.12.1, Gradle ≥8.13, Java 17. |
-| M1 | Nov 19–Dec 9 | Fugue core correct | Wk2 tree/NodeID/insert/leftOrigin/tombstone/serialization; Wk3 merge/causal buffer/tie-break/idempotence; Wk4 simulator. Hundreds of generated cases converge. **Checkpoint Dec 9.** |
+| M1 | Nov 19–Dec 9 | Fugue core correct | Wk2 tree/NodeID/insert/placement/tombstone/serialization; Wk3 merge/causal buffer/tie-break/idempotence; Wk4 simulator. Hundreds of generated cases converge. **Checkpoint Dec 9.** |
 | M2 | Dec 10–16 | Real client + persistence | Stub swapped for Fugue behind same interface; file log + snapshot + crash recovery; doc list, pairing, sync UI; kill/reopen loses nothing. |
 | M3 | Dec 17–23 | Two-device sync | Cursor resync on reconnect; two physical phones, airplane mode, arbitrary reconnect order → always converge. |
 | M4 | Dec 24–30 | Ops + numbers | Staging/prod split; CD via deploy hook; backup **and restore drill done**; monitoring live; simulation numbers published. |
