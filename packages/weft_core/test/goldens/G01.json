@@ -1,0 +1,28 @@
+{
+  "id": "G01",
+  "description": "A after root in empty doc — root is never rendered",
+  "ops": [
+    {
+      "v": 2,
+      "kind": "ins",
+      "opId": "A:1",
+      "id": { "r": "A", "c": 1 },
+      "parent": { "r": "root", "c": 0 },
+      "side": "R",
+      "value": "A"
+    }
+  ],
+  "delivery": ["A:1"],
+  "expected": "A",
+  "expectedState": [
+  {
+    "id": { "r": "A", "c": 1 },
+    "parent": { "r": "root", "c": 0 },
+    "side": "R",
+    "value": "A",
+    "isDeleted": false
+  }
+],
+  "confirmedBy": "Fady",
+  "date": "2026-12-02"
+}

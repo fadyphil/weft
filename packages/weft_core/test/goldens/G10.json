@@ -1,0 +1,66 @@
+{
+  "id": "G10",
+  "description": "Two counters (ADR-0017): A:1 ins a, A:2 ins b, A:3 del b (op id), A:4 ins c -> node id A:3. Placement uses node counters (insert-only); order is by counter values. Expected: doc 'ac', b deleted.",
+  "ops": [
+    {
+      "v": 2,
+      "opId": "A:1",
+      "kind": "ins",
+      "id": { "r": "A", "c": 1 },
+      "parent": { "r": "root", "c": 0 },
+      "side": "R",
+      "value": "a"
+    },
+    {
+      "v": 2,
+      "opId": "A:2",
+      "kind": "ins",
+      "id": { "r": "A", "c": 2 },
+      "parent": { "r": "A", "c": 1 },
+      "side": "R",
+      "value": "b"
+    },
+    {
+      "v": 2,
+      "opId": "A:3",
+      "kind": "del",
+      "target": { "r": "A", "c": 2 }
+    },
+    {
+      "v": 2,
+      "opId": "A:4",
+      "kind": "ins",
+      "id": { "r": "A", "c": 3 },
+      "parent": { "r": "A", "c": 2 },
+      "side": "L",
+      "value": "c"
+    }
+  ],
+  "delivery": ["A:1", "A:2", "A:3", "A:4"],
+  "expected": "ac",
+  "expectedState": [
+    {
+      "id": { "r": "A", "c": 1 },
+      "parent": { "r": "root", "c": 0 },
+      "side": "R",
+      "value": "a",
+      "isDeleted": false
+    },
+    {
+      "id": { "r": "A", "c": 2 },
+      "parent": { "r": "A", "c": 1 },
+      "side": "R",
+      "value": "b",
+      "isDeleted": true
+    },
+    {
+      "id": { "r": "A", "c": 3 },
+      "parent": { "r": "A", "c": 2 },
+      "side": "L",
+      "value": "c",
+      "isDeleted": false
+    }
+  ],
+  "confirmedBy": "Fady",
+  "date": "25-11-2026"
+}

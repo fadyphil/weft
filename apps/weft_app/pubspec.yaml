@@ -1,0 +1,59 @@
+name: weft_app
+description: Weft collaborative plain-text editor. Thin on logic, rich on UX.
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.14.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  auto_route: any
+  bloc_concurrency: any
+  characters: any
+  collection: any
+  connectivity_plus: any
+  device_info_plus: any
+  dio: any
+  flutter_animate: any
+  flutter_bloc: any
+  flutter_secure_storage: any
+  flutter_svg: any
+  fpdart: any
+  freezed_annotation: any
+  get_it: any
+  json_annotation: any
+  logger: any
+  mobile_scanner: any
+  package_info_plus: any
+  path: any
+  path_provider: any
+  qr_flutter: any
+  sentry_flutter: any
+  shared_preferences: any
+  uuid: any
+  web_socket_channel: any
+  weft_core:
+    path: ../../packages/weft_core
+  weft_sync:
+    path: ../../packages/weft_sync
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  auto_route_generator: any
+  bloc_test: any
+  build_runner: any
+  build_verify: any
+  checks: any
+  fake_async: any
+  freezed: any
+  json_serializable: any
+  mocktail: any
+  remove_from_coverage: any
+  test: any
+  very_good_analysis: any
+
+flutter:
+  uses-material-design: true

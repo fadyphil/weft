@@ -6,7 +6,7 @@ the reviewer must not invent it — it should raise a ticket to add one.
 ## 1. Layer boundaries (enforced by `just architecture`)
 
 | Layer | Owns | Must never |
-|---|---|---|
+| --- | --- | --- |
 | `packages/weft_core` | merge order, tie-breaking, causal buffering, convergence, serialization, `OpStore` | import Flutter, `dart:ui`, networking, or app packages; use codegen |
 | `apps/weft_app` | rendering, intent capture, persistence wiring, sync status, pairing | contain merge/ordering/conflict logic; import `package:weft_core/src/` |
 | `relay` | WS lifecycle, dedup, seq assignment, buffering, cursors, metrics | interpret CRDT semantics or log payloads |
@@ -67,6 +67,8 @@ Use `GLOSSARY.md` terms verbatim in types, functions, files, and tests.
 - One ticket per PR. Self-review before requesting merge.
 - `just ci` green locally before push. Never `--no-verify`.
 - Core PRs carry Fady's five-line defendability gate. Agents leave it blank.
+- Kernel files are listed in `docs/core/README.md`. Only Fady authors order or visibility
+  logic. If a change needs a kernel decision, stop and ask.
 
 ## 8. Documentation
 

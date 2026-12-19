@@ -1,0 +1,22 @@
+name: weft_sync
+description: Tree-Fugue CRDT core for the Weft editor. Hand-built, no codegen (STACK.md).
+version: 0.0.0
+publish_to: none
+
+environment:
+  sdk: ">=3.14.0 <4.0.0"
+
+dependencies:
+  weft_core:
+    path: ../weft_core
+  web_socket_channel: any
+
+dev_dependencies:
+  benchmark_harness: any
+  checks: any
+  coverage: any
+  fake_async: any
+  glados: any
+  test: any
+  very_good_analysis: any
+  collection: any
