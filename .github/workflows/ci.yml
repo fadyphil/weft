@@ -131,3 +131,36 @@ jobs:
         run: |
           GOBIN="$HOME/.local/bin" go install github.com/rhysd/actionlint/cmd/actionlint@latest
           actionlint
+
+  # Aggregator reporting the exact check name `ci` that the branch ruleset
+  # requires. The jobs above report as `ci / <job>`, so without this job the
+  # ruleset waits forever on a check named `ci` that never arrives. Skipped
+  # core/relay/app are the deliberate path-aware skips (subtree absent) and
+  # pass; detect/gates are unconditional and must succeed. Any failure or
+  # cancellation fails this job.
+  ci:
+    name: ci
+    needs: [detect, core, relay, app, gates]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every ran job to succeed
+        env:
+          DETECT: ${{ needs.detect.result }}
+          CORE: ${{ needs.core.result }}
+          RELAY: ${{ needs.relay.result }}
+          APP: ${{ needs.app.result }}
+          GATES: ${{ needs.gates.result }}
+        run: |
+          failed=0
+          for r in "$DETECT" "$CORE" "$RELAY" "$APP" "$GATES"; do
+            case "$r" in
+              success|skipped) ;;
+              *) echo "ci: a needed job reported '$r'"; failed=1 ;;
+            esac
+          done
+          if [ "$DETECT" != success ] || [ "$GATES" != success ]; then
+            echo "ci: detect and gates must succeed (detect=$DETECT gates=$GATES)"
+            failed=1
+          fi
+          exit "$failed"
