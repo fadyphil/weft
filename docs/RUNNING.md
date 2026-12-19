@@ -120,7 +120,7 @@ Issue #9 turns both on permanently once the walking skeleton exists. A missing m
 
 | Symptom | Cause |
 | --- | --- |
-| `skip: relay absent` | #3 has not landed. Not an error. |
+| `skip: relay absent` | Legacy output only — the Go relay landed in #3, so this should not appear. |
 | `DRIFT-UNCHECKED` | The manifest does not exist yet; see the tier named. |
 | `just migrate` cannot connect | `STAGING_DATABASE_URL` not exported, or Postgres not up (`just up`). |
 | Port 5433 in use | Another Postgres. Stop it, or edit the port mapping in Compose. |
