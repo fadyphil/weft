@@ -66,7 +66,7 @@ func (e *wsEnv) dial(t *testing.T) *websocket.Conn {
 	defer cancel()
 	url := "ws" + strings.TrimPrefix(e.server.URL, "http") + "/ws"
 	conn, resp, err := websocket.Dial(ctx, url, nil)
-	if resp != nil {
+	if resp != nil && resp.Body != nil {
 		_ = resp.Body.Close()
 	}
 	require.NoError(t, err)
