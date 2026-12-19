@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -16,7 +15,7 @@ func TestHealthReturnsStatusVersionUptime(t *testing.T) {
 	version = "9.9.9-test"
 	defer func() { version = previous }()
 
-	server := httptest.NewServer(newRouter(time.Now()))
+	server := httptest.NewServer(newRelayServer(defaultConfig(), nil).routes())
 	defer server.Close()
 
 	resp, err := http.Get(server.URL + "/health") //nolint:bodyclose // closed below
@@ -34,7 +33,7 @@ func TestHealthReturnsStatusVersionUptime(t *testing.T) {
 }
 
 func TestHealthRejectsNonGet(t *testing.T) {
-	server := httptest.NewServer(newRouter(time.Now()))
+	server := httptest.NewServer(newRelayServer(defaultConfig(), nil).routes())
 	defer server.Close()
 
 	resp, err := http.Post(server.URL+"/health", "application/json", nil) //nolint:bodyclose
