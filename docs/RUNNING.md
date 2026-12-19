@@ -76,7 +76,8 @@ just test-relay-integration
 | `just test-relay-integration` | Black-box tests against the real database. |
 | `just down` | Stop everything. Data survives in the `pgdata` volume. |
 
-The relay parses no operations. Its job is WebSocket lifecycle, dedup, sequence numbers,
+The relay never interprets an operation payload — it extracts only `opId` for dedup and
+stores the rest as opaque JSONB. Its job is WebSocket lifecycle, dedup, sequence numbers,
 durable buffering and cursor resume. Document content must never appear in its logs.
 
 ## 5. App (after #5)

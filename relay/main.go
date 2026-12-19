@@ -1,5 +1,5 @@
 // Command relay is the Weft store-and-forward relay: it boots, applies
-// migrations, and serves /health. Operation transport arrives in #4.
+// migrations, and serves /health plus the opaque ops protocol over WebSocket.
 package main
 
 import (
@@ -14,6 +14,7 @@ import (
 
 	"github.com/fadyphil/weft/relay/migrations"
 	"github.com/pressly/goose/v3"
+	"golang.org/x/sync/errgroup"
 
 	_ "github.com/jackc/pgx/v5/stdlib" // registers the "pgx" database/sql driver
 )
@@ -31,21 +32,19 @@ func main() {
 }
 
 func run() error {
+	cfg, err := configFromEnv()
+	if err != nil {
+		return err
+	}
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
-		Level: logLevel(os.Getenv("LOG_LEVEL")),
+		Level: logLevel(cfg.logLevel),
 	}))
 	slog.SetDefault(logger)
-
-	port := envOr("PORT", "8080")
-	databaseURL := envOr(
-		"DATABASE_URL",
-		"postgres://postgres:postgres@localhost:5433/weft_staging?sslmode=disable",
-	)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 
-	db, err := openDB(ctx, databaseURL)
+	db, err := openDB(ctx, cfg.databaseURL)
 	if err != nil {
 		return err
 	}
@@ -56,30 +55,28 @@ func run() error {
 	}
 
 	server := &http.Server{
-		Addr:              ":" + port,
-		Handler:           newRouter(time.Now()),
+		Addr:              ":" + cfg.port,
+		Handler:           newRelayServer(cfg, db).routes(),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       120 * time.Second,
 	}
 
-	errCh := make(chan error, 1)
-	go func() {
-		logger.Info("relay listening", "port", port, "version", version)
-		errCh <- server.ListenAndServe()
-	}()
-
-	select {
-	case <-ctx.Done():
+	group, groupCtx := errgroup.WithContext(ctx)
+	group.Go(func() error {
+		logger.Info("relay listening", "port", cfg.port, "version", version)
+		return server.ListenAndServe()
+	})
+	group.Go(func() error {
+		<-groupCtx.Done()
 		logger.Info("shutdown requested")
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		return server.Shutdown(shutdownCtx)
-	case err := <-errCh:
-		if errors.Is(err, http.ErrServerClosed) {
-			return nil
-		}
+	})
+	if err := group.Wait(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
+	return nil
 }
 
 func openDB(ctx context.Context, databaseURL string) (*sql.DB, error) {
