@@ -1,6 +1,6 @@
 # ADR-0018: Dart relay and weft_sync prototypes
 
-- Status: proposed
+- Status: accepted (outcome appended 2026-12-20)
 - Date: 2026-12-16
 - Deciders: Fady Philip
 
@@ -42,3 +42,10 @@ not satisfy M0 exit criteria. The Go relay (#3/#4) and the PRD §10 protocol
 - `apps/relay/bin/demo.dart` — two `SyncClient`s converge through the relay.
 - App verified laptop↔phone over LAN (diff, remote refresh, offline queue).
 - `just ci` green on this branch (core 97 tests, app 19 tests at time of writing).
+
+## Outcome (#6, 2026-12-20)
+
+Owed items discharged: Go relay shipped (#3/#4, PRD §10 wire shapes in
+`relay/ws.go`); `weft_sync` rewritten as `SyncService` implementing §10
+(hello/backlog/ack/cursor, room codes, OFFLINE→SYNCING→SYNCED gate,
+backoff); `apps/relay` prototype deleted. Status: accepted.

@@ -1,56 +1,72 @@
 # weft_sync
 
-Prototype WebSocket sync client binding a `FugueDoc` to a relay. **Prototype
-only** — see `docs/adr/0018-dart-relay-and-weft-sync-prototypes.md`. The real
-protocol (PRD §10) arrives with the Go relay (#4/#6); this wire format will be
-replaced, not extended.
+Sync client for the PRD §10 protocol: binds a `FugueDoc` to a relay hub
+(the Go relay in `relay/`), owning the socket, offline queue, delivery
+cursor, and reconnect backoff. Replaced the pre-#6 prototype client
+(ADR-0018); the wire format is the shipped §10 one — see `relay/ws.go`.
 
 ## API
 
 ```dart
-enum SyncStatus { disconnected, connecting, connected }
+enum SyncStatus { offline, syncing, synced }
 
-final client = SyncClient(
-  doc: FugueDoc('phoneA'),          // replica ID must differ per device
-  url: 'ws://192.168.1.12:8080',
-  onChanged: () { /* remote merge happened: re-read client.render() */ },
-  onStatusChanged: (s) { /* live socket state */ },
+final service = SyncService(
+  doc: FugueDoc('phoneA'),              // replica ID must differ per device
+  url: 'ws://192.168.1.12:8080/ws',
+  docId: '<uuid>',                      // new docs: generate + send code in hello
+  deviceId: 'phoneA',
+  roomCode: 'ABCD239X',                 // 8-char Crockford, see below
+  onChanged: () { /* remote merge happened: re-read doc.render() */ },
+  onStateChanged: (status, pending) { /* badge + pending count */ },
+  onError: (code) { /* 'bad_code' etc: offer retry with a fixed code */ },
 );
 
-await client.connect();             // hello {cursor} → backlog replay
-client.insert(index, 'a');          // local op; queued if offline
-client.delete(index);
-client.render();                    // doc.render()
-await client.close();               // doc, cursor, and queue survive for reconnect
+service.start();                        // hello → backlog → pending flush
+service.send(op);                       // queue a locally minted op
+service.updateRoomCode('WXYZ1234');     // fix a bad_code, reconnects
+service.reconnect();                    // manual retry, resets backoff
+await service.close();                  // terminal: no more reconnects
 ```
+
+Room codes: `generateRoomCode()`, `normalizeRoomCode()`,
+`isValidRoomCode()` (8 chars, Crockford base32). Joining an existing
+doc: `resolveDocIdByRoomCode(relayUrl: …, roomCode: …)` →
+`GET /join/{roomCode}`; throws `RoomCodeRejectedException` on 404.
 
 ## Behavior
 
-- **Cursor**: in-memory `seq + 1` of last merged frame; sent as `hello.cursor`
-  on (re)connect. Relay replies with every logged op from that cursor.
-- **Offline queue**: ops created while disconnected sit in `_pending` and
-  flush after `hello` on reconnect — they are never dropped by `send()`.
-- **Echo**: the prototype relay broadcasts to the sender too; `FugueDoc`
-  dedups by `opId`, and `onChanged` fires after every successful merge
-  (compare `render()` in the UI to ignore no-op echoes).
-- **Status**: `onStatusChanged` fires on socket up/down/close.
-- **Persistence**: none yet. Closing the app loses doc, cursor, and queue
-  (then reconnect replays the full relay log from cursor 0).
+- **Status**: `offline → syncing → synced`. `synced` only after hello
+  backlog drained (first `pong` — ordered frames), pending ops acked,
+  and cursor reported. Socket-open alone is never `synced`.
+- **Cursor**: highest relay `seq` received as a wire op; sent as
+  `hello.lastSeq` on (re)connect and reported back via `cursor` after
+  each merged batch. Own ops are not cursor-advanced by their ack, so
+  they may be replayed once after a reconnect — core dedups by `opId`.
+- **Offline queue**: ops created while disconnected (or sent but
+  unacked when the socket drops) are held and flushed after `hello`;
+  the relay dedups resends by `opId`, so requeueing is safe.
+- **Reconnect**: automatic, exponential backoff 1s → 15s cap, jittered.
+  `bad_code` is terminal (no retry loop) until `updateRoomCode()`.
+- **Persistence**: none yet (M2). Cursor starts at 0 each app launch;
+  `initialLastSeq` is the seam persistence will plug into.
 
-## Wire format (prototype, as implemented)
+## Wire format (PRD §10, as shipped in `relay/ws.go`)
 
 | Direction | Frame |
 |---|---|
-| client → relay | `{"type":"hello","cursor":N}` |
-| client → relay | `{"type":"op", ...op}` (single ops, schema v2) |
-| relay → client | `{"seq":N,"op":{...}}` (backlog or live) |
+| client → relay | `{"type":"hello","docId","deviceId","roomCode","lastSeq"}` |
+| client → relay | `{"type":"ops","ops":[{...op}]}` (≤256 ops / ≤256 KB) |
+| client → relay | `{"type":"cursor","lastSeq":N}`, `{"type":"ping"}` |
+| relay → client | `{"type":"ops","seqMax":N,"ops":[{"seq":N,"op":{...}}]}` |
+| relay → client | `{"type":"ack","opIds":[...],"seqMax":N}` |
+| relay → client | `{"type":"error","code","message"}`, `{"type":"pong"}` |
 
-Transport is currently `dart:io` `WebSocket` (works on Android/desktop, not
-web); `web_socket_channel` is already declared in `pubspec.yaml` for the swap.
+Transport is `dart:io` `WebSocket` (Android/desktop, not web).
 
 ## Try it
 
 ```bash
-cd apps/relay && dart run bin/relay.dart   # prototype relay on :8080
-cd apps/relay && dart run bin/demo.dart    # two clients converge, 4 phases, PASS
+just up                                                    # Go relay + Postgres on :8080
+cd packages/weft_sync && dart run tool/demo.dart           # two devices converge, PASS
+WEFT_RELAY_URL=ws://localhost:8080/ws just test-sync       # real-relay integration test
 ```

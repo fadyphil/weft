@@ -1,6 +1,25 @@
+import 'dart:async';
+
 import 'package:checks/checks.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:weft_app/docs/doc_list_cubit.dart';
+import 'package:weft_sync/weft_sync.dart';
+
+import 'support/fake_relay.dart';
+
+/// Polls [condition] until true or [timeout] elapses.
+Future<void> waitFor(
+  bool Function() condition, {
+  Duration timeout = const Duration(seconds: 5),
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  while (!condition()) {
+    if (DateTime.now().isAfter(deadline)) {
+      throw TimeoutException('condition not met within $timeout');
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+  }
+}
 
 void main() {
   group('DocListCubit (in-memory registry, #5)', () {
@@ -128,6 +147,96 @@ void main() {
       cubit.deleteDocument('nope');
 
       check(cubit.state).equals(before);
+    });
+  });
+
+  group('DocListCubit with relay (#6)', () {
+    const docId = '22222222-2222-4222-8222-222222222222';
+    const code = 'ABCD239X';
+    late FakeRelay relay;
+    late DocListCubit deviceA;
+    late DocListCubit deviceB;
+
+    DocListCubit makeDevice(String replica) => DocListCubit(
+      replicaId: replica,
+      relayUrl: relay.wsUrl,
+      idGenerator: () => docId,
+      roomCodeGenerator: () => code,
+    );
+
+    setUp(() async {
+      relay = FakeRelay();
+      await relay.start();
+      deviceA = makeDevice('devA');
+      deviceB = makeDevice('devB');
+    });
+
+    tearDown(() async {
+      await deviceA.close();
+      await deviceB.close();
+      await relay.stop();
+    });
+
+    test('creator syncs; joiner by code converges both ways', () async {
+      final id = deviceA.createDocument(title: 'Shared');
+      check(deviceA.state.documents.single.roomCode).equals(code);
+
+      final editorA = deviceA.editorCubitFor(id);
+      await waitFor(() => editorA.state.syncStatus == SyncStatus.synced);
+      editorA.onUserTextChanged('hi');
+
+      final joined = await deviceB.joinDocument('abcd239x');
+      check(joined).equals(true);
+      check(deviceB.state.selectedId).equals(id);
+
+      final editorB = deviceB.editorCubitFor(id);
+      await waitFor(() => editorB.state.text == 'hi');
+      await waitFor(() => editorB.state.syncStatus == SyncStatus.synced);
+
+      editorB.onUserTextChanged('hi!');
+      await waitFor(() => editorA.state.text == 'hi!');
+      check(editorA.state.syncStatus).equals(SyncStatus.synced);
+    });
+
+    test('joining with an unknown code fails typed, creates nothing', () async {
+      final joined = await deviceB.joinDocument('ZZZZ9999');
+
+      check(joined).equals(false);
+      check(deviceB.state.documents).isEmpty;
+      check(deviceB.state.selectedId).isNull;
+    });
+
+    test('joining with a malformed code fails without network', () async {
+      check(await deviceB.joinDocument('nope')).equals(false);
+      check(deviceB.state.documents).isEmpty;
+    });
+
+    test('deleting a synced doc closes its relay connection', () async {
+      final id = deviceA.createDocument();
+      await waitFor(() => relay.connectionCountFor(id) == 1);
+
+      deviceA.deleteDocument(id);
+
+      await waitFor(() => relay.connectionCountFor(id) == 0);
+    });
+
+    test('wrong code surfaces bad_code; fixing it resyncs', () async {
+      final id = deviceA.createDocument();
+      final editorA = deviceA.editorCubitFor(id);
+      await waitFor(() => editorA.state.syncStatus == SyncStatus.synced);
+      editorA.onUserTextChanged('data');
+      final joined = await deviceB.joinDocument(code);
+      check(joined).equals(true);
+      final editorB = deviceB.editorCubitFor(id);
+      await waitFor(() => editorB.state.text == 'data');
+
+      check(deviceB.updateRoomCode(id, 'ZZZZ9999')).equals(true);
+      await waitFor(() => editorB.state.syncErrorCode == 'bad_code');
+
+      check(deviceB.updateRoomCode(id, code)).equals(true);
+      await waitFor(() => editorB.state.syncStatus == SyncStatus.synced);
+      check(editorB.state.syncErrorCode).isNull;
+      check(editorB.state.text).equals('data');
     });
   });
 }

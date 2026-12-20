@@ -26,7 +26,10 @@ final class DocListScreen extends StatelessWidget {
             value: cubit.editorCubitFor(selectedId),
             child: EditorScreen(
               title: summary.title,
+              roomCode: summary.roomCode,
               onBack: cubit.closeDocument,
+              onReconnect: () => cubit.reconnectDocument(selectedId),
+              onFixCode: () => _fixCode(context, selectedId),
             ),
           );
         }
@@ -38,7 +41,17 @@ final class DocListScreen extends StatelessWidget {
   Widget _buildList(BuildContext context, DocListState state) {
     final cubit = context.read<DocListCubit>();
     return Scaffold(
-      appBar: AppBar(title: const Text('Weft')),
+      appBar: AppBar(
+        title: const Text('Weft'),
+        actions: [
+          if (cubit.relayUrl != null)
+            IconButton(
+              icon: const Icon(Icons.key_outlined),
+              tooltip: 'Join with room code',
+              onPressed: () => _joinFlow(context),
+            ),
+        ],
+      ),
       body: state.documents.isEmpty
           ? const Center(child: Text('No documents yet'))
           : ListView.builder(
@@ -124,5 +137,81 @@ final class DocListScreen extends StatelessWidget {
       ),
     );
     if (confirmed ?? false) cubit.deleteDocument(doc.id);
+  }
+
+  /// Join-by-code flow: prompt, resolve, open. A rejected code shows
+  /// a typed error dialog with a retry affordance — never silent.
+  Future<void> _joinFlow(BuildContext context) async {
+    final cubit = context.read<DocListCubit>();
+    while (context.mounted) {
+      final code = await _promptRoomCode(context, title: 'Join document');
+      if (code == null || !context.mounted) return;
+      if (await cubit.joinDocument(code)) return;
+      if (!context.mounted) return;
+      final retry = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Could not join'),
+          content: const Text(
+            'That room code was not recognised (bad_code). '
+            'Check the code and try again.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Try again'),
+            ),
+          ],
+        ),
+      );
+      if (!(retry ?? false)) return;
+    }
+  }
+
+  /// Fix-code flow from the editor after a `bad_code` sync error.
+  Future<void> _fixCode(BuildContext context, String docId) async {
+    final cubit = context.read<DocListCubit>();
+    final code = await _promptRoomCode(context, title: 'Enter room code');
+    if (code == null || !context.mounted) return;
+    if (!cubit.updateRoomCode(docId, code) && context.mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Invalid room code format')));
+    }
+  }
+
+  Future<String?> _promptRoomCode(
+    BuildContext context, {
+    required String title,
+  }) async {
+    final controller = TextEditingController();
+    final code = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          textCapitalization: TextCapitalization.characters,
+          decoration: const InputDecoration(hintText: '8-character code'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(controller.text),
+            child: const Text('Join'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    return code;
   }
 }

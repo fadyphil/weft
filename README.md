@@ -15,10 +15,9 @@ The editor is the demo surface. The engine is the project.
 | Component | State | README |
 |---|---|---|
 | `packages/weft_core` | Tree-Fugue kernel, ops, properties, goldens | [packages/weft_core/README.md](packages/weft_core/README.md) |
-| `packages/weft_sync` | Prototype WebSocket client (offline queue, live status) | [packages/weft_sync/README.md](packages/weft_sync/README.md) |
-| `apps/weft_app` | Bare single-screen editor (thin Cubit) | [apps/weft_app/README.md](apps/weft_app/README.md) |
-| `apps/relay` | **Prototype** Dart relay — throwaway, see ADR-0018 | — |
-| `relay/` (Go + Postgres) | Not started (#3/#4) | — |
+| `packages/weft_sync` | §10 sync client: hub state machine, offline queue, room codes | [packages/weft_sync/README.md](packages/weft_sync/README.md) |
+| `apps/weft_app` | Document list + editor; sync badge, join by room code | [apps/weft_app/README.md](apps/weft_app/README.md) |
+| `relay/` (Go + Postgres) | Dumb store-and-forward hub: dedup, seq, backlog, cursors | — |
 
 ```
 phone ──Wi-Fi──┐
@@ -34,15 +33,15 @@ Needs Flutter stable + Dart ≥ 3.14 (pinned toolchain via bootstrap).
 ./scripts/bootstrap.sh install   # pinned, checksum-verified toolchain
 just hooks                       # install local gates
 
-# 1. Prototype relay (terminal 1)
-cd apps/relay && dart run bin/relay.dart
+# 1. Local relay (terminal 1)
+just up                          # Go relay :8080 + Postgres :5433
 
-# 2. Convergence demo: two clients, 4 phases (terminal 2)
-dart run bin/demo.dart           # expect PASS
+# 2. Convergence demo: two sync services through the real relay
+cd packages/weft_sync && dart run tool/demo.dart   # expect PASS
 
-# 3. App on laptop (terminal 3)
+# 3. App on laptop (terminal 2)
 cd apps/weft_app && flutter run -d linux \
-  --dart-define=REPLICA_ID=laptop --dart-define=RELAY_URL=ws://localhost:8080
+  --dart-define=REPLICA_ID=laptop --dart-define=RELAY_URL=ws://localhost:8080/ws
 
 # 4. App on phone: same Wi-Fi, laptop LAN IP in RELAY_URL, distinct REPLICA_ID
 #    (full commands in apps/weft_app/README.md)
@@ -51,9 +50,10 @@ cd apps/weft_app && flutter run -d linux \
 ## Verify
 
 ```bash
-just ci          # fmt-check + lint + core/relay/app tests + architecture + drift gates
-just test-core   # 97 tests at time of writing (unit + properties + goldens)
-just test-app    # 19 tests (rune diff + cubit)
+just ci          # fmt-check + lint + core/relay/app/sync tests + architecture + drift gates
+just test-core   # core unit + properties + goldens
+just test-app    # rune diff, cubits, sync service vs fake §10 relay
+just test-sync   # sync package suite (real-relay test needs WEFT_RELAY_URL)
 ```
 
 ## Design decisions
