@@ -2,18 +2,15 @@ import 'package:checks/checks.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:weft_app/editor/editor_cubit.dart';
 import 'package:weft_core/weft_core.dart';
-import 'package:weft_sync/weft_sync.dart';
 
 void main() {
-  group('EditorCubit (offline: socket never connects)', () {
+  group('EditorCubit (offline: pure doc bridge)', () {
     late FugueDoc doc;
     late EditorCubit cubit;
 
     setUp(() {
       doc = FugueDoc('r1');
-      // Unreachable URL on purpose: local ops apply to the doc, then
-      // send() throws and the cubit swallows (offline queue is #6).
-      cubit = EditorCubit(SyncClient(doc: doc, url: 'ws://127.0.0.1:9'));
+      cubit = EditorCubit(doc);
     });
 
     tearDown(() async => cubit.close());
@@ -31,6 +28,15 @@ void main() {
       cubit.onUserTextChanged('hallo '); // replace one rune
       check(cubit.state.text).equals('hallo ');
       check(doc.render()).equals('hallo ');
+    });
+
+    test('multi-line text renders and edits by rune', () {
+      cubit.onUserTextChanged('line1\nline2');
+      check(cubit.state.text).equals('line1\nline2');
+      check(doc.render()).equals('line1\nline2');
+
+      cubit.onUserTextChanged('line1\nline2\n');
+      check(cubit.state.text).equals('line1\nline2\n');
     });
 
     test('remote merge + bell updates shown text', () {

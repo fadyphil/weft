@@ -1,64 +1,43 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:weft_sync/weft_sync.dart';
+import 'package:weft_core/weft_core.dart';
 
 import 'editor_state.dart';
 import 'text_diff.dart';
 
 export 'editor_state.dart';
 
-/// Thin bridge between the text field and [SyncClient].
+/// Thin bridge between the text field and one [FugueDoc].
 ///
-/// Local: user text → rune diff → insert/delete ops.
-/// Remote: [onRemoteChanged] (wired to `SyncClient.onChanged` in main)
+/// Local: user text → rune diff → `localInsert`/`localDelete` ops.
+/// Remote: [onRemoteChanged] (the bell #6 wires to the sync layer)
 /// → compare `render()` against shown text → emit if different.
+///
+/// Offline only in #5: no socket, no sync client. The doc is the
+/// whole world; every visible string comes from `render()`.
 final class EditorCubit extends Cubit<EditorState> {
-  EditorCubit(this._client) : super(const EditorState());
+  EditorCubit(this._doc) : super(EditorState(text: _doc.render()));
 
-  final SyncClient _client;
-
-  /// Open the socket. Failures leave [EditorState.isConnected] false;
-  /// the reconnect button simply calls this again.
-  Future<void> connect() async {
-    if (state.isConnected) return;
-    try {
-      await _client.connect();
-      emit(state.copyWith(isConnected: true));
-    } catch (_) {
-      emit(state.copyWith(isConnected: false));
-    }
-  }
-
-  /// Live connection state from `SyncClient.onStatusChanged`:
-  /// fires on socket up/down whenever it happens, not just at startup.
-  void onConnectionChanged(bool connected) {
-    if (state.isConnected != connected) {
-      emit(state.copyWith(isConnected: connected));
-    }
-  }
+  final FugueDoc _doc;
 
   /// Forward a user-driven text change to the doc as rune edits.
   void onUserTextChanged(String newText) {
     for (final edit in diffTextByRunes(state.text, newText)) {
       switch (edit) {
         case DeleteRune(:final index):
-          _delete(index);
+          _doc.localDelete(index);
         case InsertRune(:final index, :final rune):
-          _insert(index, rune);
+          _doc.localInsert(index, rune);
       }
     }
-    emit(state.copyWith(text: _client.render()));
+    emit(state.copyWith(text: _doc.render()));
   }
 
-  /// Bell from `SyncClient.onChanged`: a remote op was merged.
+  /// Bell for a remote merge into the doc (wired by #6's sync layer).
   /// Re-render only if the visible text actually changed.
   void onRemoteChanged() {
-    final rendered = _client.render();
+    final rendered = _doc.render();
     if (rendered != state.text) {
       emit(state.copyWith(text: rendered));
     }
   }
-
-  void _insert(int index, String rune) => _client.insert(index, rune);
-
-  void _delete(int index) => _client.delete(index);
 }
