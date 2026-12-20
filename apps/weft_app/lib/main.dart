@@ -1,50 +1,35 @@
 // ignore: deprecated_member_use — material.dart until STACK.md adopts material_ui
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:weft_core/weft_core.dart';
-import 'package:weft_sync/weft_sync.dart';
 
-import 'editor/editor_cubit.dart';
-import 'editor/editor_screen.dart';
+import 'docs/doc_list_cubit.dart';
+import 'docs/doc_list_screen.dart';
 
 /// Run flags:
 ///   --dart-define=REPLICA_ID=phoneA   (must differ per device)
-///   --dart-define=RELAY_URL=ws://192.168.1.10:8080
-/// Defaults suit desktop/`flutter run -d linux` against a local relay.
-/// Android emulator: RELAY_URL=ws://10.0.2.2:8080
+///
+/// Offline only in #5: no relay URL, no socket. Every document is an
+/// in-memory `FugueDoc` owned by [DocListCubit]; networking arrives
+/// with the walking skeleton (#6).
 void main() {
   const replicaId = String.fromEnvironment(
     'REPLICA_ID',
     defaultValue: 'phoneA',
   );
-  const relayUrl = String.fromEnvironment(
-    'RELAY_URL',
-    defaultValue: 'ws://localhost:8080',
-  );
 
-  late final EditorCubit cubit;
-  final client = SyncClient(
-    doc: FugueDoc(replicaId),
-    url: relayUrl,
-    onChanged: () => cubit.onRemoteChanged(),
-    onStatusChanged: (status) =>
-        cubit.onConnectionChanged(status == SyncStatus.connected),
-  );
-  cubit = EditorCubit(client);
-
-  runApp(WeftApp(cubit: cubit));
+  runApp(WeftApp(docListCubit: DocListCubit(replicaId: replicaId)));
 }
 
 final class WeftApp extends StatelessWidget {
-  const WeftApp({required this.cubit, super.key});
+  const WeftApp({required this.docListCubit, super.key});
 
-  final EditorCubit cubit;
+  final DocListCubit docListCubit;
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider<EditorCubit>.value(
-      value: cubit,
-      child: const MaterialApp(home: EditorScreen()),
+    return BlocProvider<DocListCubit>.value(
+      value: docListCubit,
+      child: const MaterialApp(home: DocListScreen()),
     );
   }
 }
