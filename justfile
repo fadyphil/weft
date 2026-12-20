@@ -3,6 +3,7 @@ set dotenv-load := false
 
 core  := "packages/weft_core"
 app   := "apps/weft_app"
+sync  := "packages/weft_sync"
 relay := "relay"
 compose := "docker/compose.staging.yml"
 
@@ -39,6 +40,7 @@ doctor:
 fmt:
     ./scripts/in-subtree.sh {{core}} dart format .
     ./scripts/in-subtree.sh {{app}} dart format .
+    ./scripts/in-subtree.sh {{sync}} dart format .
     ./scripts/in-subtree.sh {{relay}} gofmt -w .
     shfmt -w scripts
 
@@ -48,6 +50,7 @@ fmt:
 fmt-check: fmt-check-scripts
     ./scripts/in-subtree.sh {{core}} dart format --output=none --set-exit-if-changed .
     ./scripts/in-subtree.sh {{app}} dart format --output=none --set-exit-if-changed .
+    ./scripts/in-subtree.sh {{sync}} dart format --output=none --set-exit-if-changed .
     ./scripts/in-subtree.sh {{relay}} sh -c 'test -z "$(gofmt -l .)"'
 
 [group('quality')]
@@ -58,6 +61,7 @@ fmt-check-scripts:
 lint: lint-scripts
     ./scripts/in-subtree.sh {{core}} dart analyze --fatal-infos
     ./scripts/in-subtree.sh {{app}} flutter analyze
+    ./scripts/in-subtree.sh {{sync}} dart analyze --fatal-infos
     ./scripts/in-subtree.sh {{relay}} sh -c 'go vet ./... && golangci-lint run'
 
 [group('quality')]
@@ -71,7 +75,7 @@ codegen:
 
 # ── Tests ────────────────────────────────────────────────────────────
 [group('test')]
-test: test-core test-relay test-app
+test: test-core test-relay test-app test-sync
 
 [group('test')]
 test-core:
@@ -88,6 +92,13 @@ test-relay-integration: up
 [group('test')]
 test-app:
     ./scripts/in-subtree.sh {{app}} flutter test
+
+# Fake-relay protocol tests live in the app suite (run by test-app);
+# this runs the package suite incl. the real-relay integration test,
+# which skips unless WEFT_RELAY_URL points at a running relay.
+[group('test')]
+test-sync:
+    ./scripts/in-subtree.sh {{sync}} dart test
 
 [group('test')]
 sim seeds="100":
@@ -132,7 +143,7 @@ drift:
     ./scripts/drift.sh
 
 [group('gate')]
-ci: fmt-check lint test-core test-relay test-app architecture drift
+ci: fmt-check lint test-core test-relay test-app test-sync architecture drift
 
 # ── Local infra ──────────────────────────────────────────────────────
 [group('infra')]

@@ -1,26 +1,41 @@
-/// One row in the document list: identity plus display title.
+/// One row in the document list: identity, title, and room code.
 ///
-/// Summaries are plain immutable data. The live `FugueDoc` and its
-/// `EditorCubit` are owned by the cubit, never stored in state.
+/// Summaries are plain immutable data. The live `FugueDoc`, its
+/// `EditorCubit`, and its `SyncService` are owned by the cubit,
+/// never stored in state.
 final class DocSummary {
-  const DocSummary({required this.id, required this.title});
+  const DocSummary({
+    required this.id,
+    required this.title,
+    required this.roomCode,
+  });
 
-  /// Registry-unique document id (uuid by default).
+  /// Registry-unique document id (uuid; also the relay docId).
   final String id;
 
   /// Display title shown in the list and the editor app bar.
   final String title;
 
-  DocSummary copyWith({String? title}) {
-    return DocSummary(id: id, title: title ?? this.title);
+  /// 8-char Crockford room code other devices join with (#6).
+  final String roomCode;
+
+  DocSummary copyWith({String? title, String? roomCode}) {
+    return DocSummary(
+      id: id,
+      title: title ?? this.title,
+      roomCode: roomCode ?? this.roomCode,
+    );
   }
 
   @override
   bool operator ==(Object other) =>
-      other is DocSummary && other.id == id && other.title == title;
+      other is DocSummary &&
+      other.id == id &&
+      other.title == title &&
+      other.roomCode == roomCode;
 
   @override
-  int get hashCode => Object.hash(id, title);
+  int get hashCode => Object.hash(id, title, roomCode);
 }
 
 /// Immutable state of the document list: summaries in creation
